@@ -32,12 +32,16 @@ export function assetFolderIgnores(project: string, folders: string[], baseDir =
     const covered: string[] = [];
     for (const name of [...names].filter(([, ignored]) => ignored).map(([n]) => n).sort()) {
       if (covered.some((prefix) => name.startsWith(prefix))) continue;
-      // Shortest prefix that no kept resource starts with
+      // Shortest prefix that no kept resource starts with; the name itself if a kept one starts with all of it
       let len = 1;
-      while (len < name.length && kept.some((k) => k.startsWith(name.slice(0, len).toLowerCase()))) len++;
-      const prefix = len < name.length ? name.slice(0, len) : name;
+      while (len <= name.length && kept.some((k) => k.startsWith(name.slice(0, len).toLowerCase()))) len++;
+      if (len > name.length) {
+        out.push(`${parent}/${name}/**`);
+        continue;
+      }
+      const prefix = name.slice(0, len);
       covered.push(prefix);
-      out.push(prefix === name ? `${parent}/${name}/**` : `${parent}/${prefix}*/**`);
+      out.push(`${parent}/${prefix}*/**`);
     }
   }
   return out;

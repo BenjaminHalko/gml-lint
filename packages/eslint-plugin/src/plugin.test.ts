@@ -112,8 +112,16 @@ describe("assetFolderIgnores", () => {
       ["sLib", "sprites"],
       ["obj_kept", "objects"],
       ["oLib", "objects"],
+      ["Inputs", "scripts"],
+      ["InputX", "scripts"],
+      ["InputXYNewest", "scripts"],
+      ["LibOurs", "scripts"],
+      ["Lib", "scripts"],
+      ["LibYours", "scripts"],
     ];
     write("Game/Game.yyp", JSON.stringify({ resources: resources.map(([name, dir]) => ({ id: { name, path: `${dir}/${name}/${name}.yy` } })) }));
+    for (const name of ["Inputs", "LibOurs"]) write(`Game/scripts/${name}/${name}.yy`, resource("GMScript", name, "Scripts"));
+    for (const name of ["InputX", "InputXYNewest", "Lib", "LibYours"]) write(`Game/scripts/${name}/${name}.yy`, resource("GMScript", name, "Extensions/Lib"));
     write("Game/sprites/spr_kept/spr_kept.yy", resource("GMSprite", "spr_kept", "Sprites"));
     write("Game/sprites/sLib/sLib.yy", resource("GMSprite", "sLib", "Extensions/Lib"));
     write("Game/objects/obj_kept/obj_kept.yy", resource("GMObject", "obj_kept", "Objects"));
@@ -122,6 +130,17 @@ describe("assetFolderIgnores", () => {
   afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
   it("ignores every resource in the folders, with or without GML", () => {
-    expect(assetFolderIgnores("Game", ["Extensions/**"], tmp).sort()).toEqual(["Game/objects/oL*/**", "Game/sprites/sL*/**"]);
+    expect(assetFolderIgnores("Game", ["Extensions/**"], tmp).filter((g) => !g.includes("/scripts/")).sort()).toEqual([
+      "Game/objects/oL*/**",
+      "Game/sprites/sL*/**",
+    ]);
+  });
+
+  it("covers names that start with another ignored name", () => {
+    expect(assetFolderIgnores("Game", ["Extensions/**"], tmp).filter((g) => g.includes("/scripts/")).sort()).toEqual([
+      "Game/scripts/InputX*/**",
+      "Game/scripts/Lib/**",
+      "Game/scripts/LibY*/**",
+    ]);
   });
 });
