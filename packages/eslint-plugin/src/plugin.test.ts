@@ -1,6 +1,9 @@
 import { Linter } from "eslint";
-import { describe, expect, it } from "vitest";
-import gml, { getParserServices } from "./index.js";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import gml, { assetFolderIgnores, getParserServices } from "./index.js";
 
 function lint(code: string, rules: Record<string, unknown>, extra: object[] = []) {
   const linter = new Linter({ configType: "flat" });
@@ -68,5 +71,35 @@ describe("eslint-plugin-gml", () => {
     );
     // Standalone files have no project, so `helper` is not a global script function.
     expect(messages).toEqual([]);
+  });
+});
+
+describe("assetFolderIgnores", () => {
+  let tmp: string;
+  const write = (rel: string, text: string) => {
+    mkdirSync(dirname(join(tmp, rel)), { recursive: true });
+    writeFileSync(join(tmp, rel), text);
+  };
+  const resource = (type: string, name: string, folder: string) =>
+    JSON.stringify({ resourceType: type, name, parent: { name: folder, path: `folders/${folder}.yy` }, eventList: [] });
+
+  beforeAll(() => {
+    tmp = mkdtempSync(join(tmpdir(), "gml-ignores-"));
+    const resources = [
+      ["spr_kept", "sprites"],
+      ["sLib", "sprites"],
+      ["obj_kept", "objects"],
+      ["oLib", "objects"],
+    ];
+    write("Game/Game.yyp", JSON.stringify({ resources: resources.map(([name, dir]) => ({ id: { name, path: `${dir}/${name}/${name}.yy` } })) }));
+    write("Game/sprites/spr_kept/spr_kept.yy", resource("GMSprite", "spr_kept", "Sprites"));
+    write("Game/sprites/sLib/sLib.yy", resource("GMSprite", "sLib", "Extensions/Lib"));
+    write("Game/objects/obj_kept/obj_kept.yy", resource("GMObject", "obj_kept", "Objects"));
+    write("Game/objects/oLib/oLib.yy", resource("GMObject", "oLib", "Extensions/Lib"));
+  });
+  afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+  it("ignores every resource in the folders, with or without GML", () => {
+    expect(assetFolderIgnores("Game", ["Extensions/**"], tmp).sort()).toEqual(["Game/objects/oL*/**", "Game/sprites/sL*/**"]);
   });
 });

@@ -15,13 +15,11 @@ export function assetFolderIgnores(project: string, folders: string[], baseDir =
   const p = loadProject(resolve(baseDir, project));
   const patterns = folders.map((f) => globToRegExp(f));
 
-  // Resource directories (objects/obj_x, scripts/scr_x, ...) grouped by parent directory
+  // Resource directories (objects/obj_x, sprites/spr_x, ...) grouped by parent directory
   const byParent = new Map<string, Map<string, boolean>>();
-  for (const file of p.gmlFiles) {
-    if (file.kind === "instance-creation" || file.kind === "room-creation") continue; // rooms hold other rooms' code
-    const res = p.resources.get(file.owner);
-    const ignored = patterns.some((re) => re.test(`${res?.folder ? res.folder + "/" : ""}${file.owner}`));
-    const dir = relative(baseDir, dirname(file.path)).replace(/\\/g, "/");
+  for (const res of p.resources.values()) {
+    const ignored = patterns.some((re) => re.test(`${res.folder ? res.folder + "/" : ""}${res.name}`));
+    const dir = relative(baseDir, dirname(res.yyPath)).replace(/\\/g, "/");
     const parent = dirname(dir);
     const names = byParent.get(parent) ?? new Map<string, boolean>();
     names.set(dir.slice(parent.length + 1), ignored);
