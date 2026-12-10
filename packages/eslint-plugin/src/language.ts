@@ -1,11 +1,13 @@
 /**
  * The `gml/gml` ESLint language: parsing, SourceCode, traversal, and inline
- * `eslint-disable` comments for GML files.
+ * `eslint-disable` comments for GML files, plus a resource's name and type
+ * for .yy files.
  */
 
 import { ConfigCommentParser, Directive, TextSourceCodeBase, VisitNodeStep } from "@eslint/plugin-kit";
 import type { Checker, FileChecker, Program, SourceFile } from "@gml-lint/checker";
-import { childNodes, visitorKeys, type Comment, type Node, type Program as AST_Program } from "@gml-lint/parser";
+import { childNodes, LineMap, visitorKeys, type Comment, type Node, type Program as AST_Program, type SourceLocation } from "@gml-lint/parser";
+import { readYYStrings, resourceTypeOf, type ResourceType } from "@gml-lint/project";
 import { getProgramForFile, type GmlLanguageOptions } from "./programs.js";
 
 export interface GmlParserServices {
@@ -24,6 +26,29 @@ interface File {
 
 interface ParseContext {
   languageOptions: GmlLanguageOptions;
+}
+
+/** A .yy file: the resource's type and its `"name"` value. */
+export interface YYResource {
+  type: "YYResource";
+  resourceType: ResourceType;
+  name: { value: string; range: [number, number]; loc: SourceLocation } | null;
+  range: [number, number];
+  loc: SourceLocation;
+}
+
+function parseYY(text: string): YYResource {
+  const strings = readYYStrings(text);
+  const lines = new LineMap(text);
+  const name = strings.get("name");
+  const resourceType = strings.get("resourceType");
+  return {
+    type: "YYResource",
+    resourceType: resourceType ? resourceTypeOf(resourceType.value) : "other",
+    name: name ? { value: name.value, range: name.range, loc: lines.loc(name.range) } : null,
+    range: [0, text.length],
+    loc: lines.loc([0, text.length]),
+  };
 }
 
 const commentParser = new ConfigCommentParser();
@@ -116,12 +141,35 @@ export class GmlSourceCode extends TextSourceCodeBase {
   }
 }
 
+export class YYSourceCode extends TextSourceCodeBase {
+  declare ast: YYResource;
+
+  constructor({ text, ast }: { text: string; ast: YYResource }) {
+    super({ text, ast, lineEndingPattern: /\r\n|[\r\n]/u });
+    this.ast = ast;
+  }
+
+  override getParent(): undefined {
+    return undefined;
+  }
+
+  override traverse(): Iterable<VisitNodeStep> {
+    return [
+      new VisitNodeStep({ target: this.ast, phase: 1, args: [this.ast, undefined] }),
+      new VisitNodeStep({ target: this.ast, phase: 2, args: [this.ast, undefined] }),
+    ];
+  }
+}
+
 export class GmlLanguage {
   fileType = "text" as const;
   lineStart = 1 as const;
   columnStart = 0 as const;
   nodeTypeKey = "type";
-  visitorKeys: Record<string, string[]> = Object.fromEntries(Object.entries(visitorKeys).map(([k, v]) => [k, [...v]]));
+  visitorKeys: Record<string, string[]> = {
+    ...Object.fromEntries(Object.entries(visitorKeys).map(([k, v]) => [k, [...v]])),
+    YYResource: [],
+  };
   defaultLanguageOptions: GmlLanguageOptions = { project: "auto" };
 
   validateLanguageOptions(options: GmlLanguageOptions): void {
@@ -131,9 +179,13 @@ export class GmlLanguage {
     if (options.spec !== undefined && typeof options.spec !== "string") throw new Error("languageOptions.spec must be a path to GmlSpec.xml.");
   }
 
-  parse(file: File, context: ParseContext): { ok: true; ast: AST_Program; services: GmlParserServices } {
+  parse(
+    file: File,
+    context: ParseContext,
+  ): { ok: true; ast: AST_Program; services: GmlParserServices } | { ok: true; ast: YYResource } {
     const text = typeof file.body === "string" ? file.body : new TextDecoder().decode(file.body);
     const filename = file.physicalPath ?? file.path;
+    if (/\.yy$/i.test(filename)) return { ok: true, ast: parseYY(text) };
     const { program, sourceFile } = getProgramForFile(filename, text, context.languageOptions ?? {});
     const checker = program.getChecker();
     // GML parsing never fails outright; syntax errors are reported by gml/syntax-error.
@@ -144,8 +196,12 @@ export class GmlLanguage {
     };
   }
 
-  createSourceCode(file: File, parseResult: { ast: AST_Program; services: GmlParserServices }): GmlSourceCode {
+  createSourceCode(
+    file: File,
+    parseResult: { ast: AST_Program; services: GmlParserServices } | { ast: YYResource },
+  ): GmlSourceCode | YYSourceCode {
     const text = typeof file.body === "string" ? file.body : new TextDecoder().decode(file.body);
+    if (!("services" in parseResult)) return new YYSourceCode({ text, ast: parseResult.ast });
     return new GmlSourceCode({ text, ast: parseResult.ast, parserServices: parseResult.services });
   }
 }

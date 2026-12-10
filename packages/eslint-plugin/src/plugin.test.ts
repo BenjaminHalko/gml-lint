@@ -74,6 +74,28 @@ describe("eslint-plugin-gml", () => {
   });
 });
 
+describe(".yy files", () => {
+  const sprite = `{\n  "$GMSprite":"v2",\n  "%Name":"BrokenDoor",\n  "frames":[{"name":"f1",},],\n  "name":"BrokenDoor",\n  "resourceType":"GMSprite",\n}`;
+  const lintYY = (rules: Record<string, unknown>) =>
+    new Linter({ configType: "flat" }).verify(
+      sprite,
+      [{ files: ["**/*.yy"], plugins: { gml: gml as never }, language: "gml/gml", rules: rules as never }],
+      { filename: "sprites/BrokenDoor/BrokenDoor.yy" },
+    );
+
+  it("reports an asset's name in its .yy", () => {
+    const messages = lintYY({ "gml/naming-convention": ["warn", { sprite: { prefix: "spr_" } }] });
+    expect(messages.map((m) => [m.line, m.column, m.endColumn, m.message])).toEqual([
+      [5, 11, 21, "Inconsistent naming. Recommended name is 'spr_BrokenDoor'."],
+    ]);
+  });
+
+  it("checks nothing unless an asset kind is configured", () => {
+    expect(lintYY(gml.configs.all.rules)).toEqual([]);
+    expect(gml.configs.all.files).toEqual(["**/*.gml"]);
+  });
+});
+
 describe("assetFolderIgnores", () => {
   let tmp: string;
   const write = (rel: string, text: string) => {

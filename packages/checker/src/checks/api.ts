@@ -5,6 +5,7 @@
  */
 
 import type * as AST from "@gml-lint/parser";
+import type { ResourceType } from "@gml-lint/project";
 import type { Checker, FileChecker } from "../checker.js";
 import type { Program, SourceFile } from "../program.js";
 
@@ -89,6 +90,11 @@ export type Visitor = {
 export interface Check {
   meta: CheckMeta;
   create(context: CheckContext): Visitor;
+  /**
+   * Checks a resource from its .yy, for assets without GML (sprites, rooms...).
+   * Returns messages, reported at the resource's name.
+   */
+  resource?(resource: { name: string; type: ResourceType }, options: Readonly<Record<string, unknown>>): string[];
 }
 
 

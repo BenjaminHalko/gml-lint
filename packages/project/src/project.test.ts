@@ -12,6 +12,7 @@ import {
   objectDescendants,
   readGml,
   readYY,
+  readYYStrings,
   resolveInheritedEvent,
   type Project,
 } from "./index.js";
@@ -37,6 +38,17 @@ describe("readYY", () => {
 
   it("throws on invalid JSON", () => {
     expect(() => readYY(`{"a":}`)).toThrow();
+  });
+});
+
+describe("readYYStrings", () => {
+  it("reads top-level strings with their ranges inside the quotes", () => {
+    const text = `{\n  "frames":[{"name":"f1",},],\n  "name":"spr_a",\n  "parent":{"name":"Sprites","path":"folders/Sprites.yy",},\n  "resourceType":"GMSprite",\n  "w":",\\"name\\":",\n}`;
+    const strings = readYYStrings(text);
+    expect([...strings.keys()]).toEqual(["name", "resourceType", "w"]);
+    const name = strings.get("name")!;
+    expect(name.value).toBe("spr_a");
+    expect(text.slice(name.range[0], name.range[1])).toBe("spr_a");
   });
 });
 

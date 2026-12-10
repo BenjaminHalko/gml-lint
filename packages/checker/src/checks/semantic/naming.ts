@@ -4,6 +4,7 @@
  */
 
 import type * as AST from "@gml-lint/parser";
+import type { ResourceType } from "@gml-lint/project";
 import { defineCheck } from "../api.js";
 import { docs, firstWrite } from "./shared.js";
 
@@ -52,6 +53,25 @@ const LABELS: Readonly<Record<NamingKind, string>> = {
   macro: "macro",
   enum: "enum",
   enumMember: "enum member",
+};
+
+/** Option name and label per asset type. Assets are unconstrained unless configured. */
+const ASSET_KINDS: Readonly<Partial<Record<ResourceType, [option: string, label: string]>>> = {
+  sprite: ["sprite", "sprite"],
+  object: ["object", "object"],
+  room: ["room", "room"],
+  sequence: ["sequence", "sequence"],
+  script: ["script", "script"],
+  sound: ["sound", "sound"],
+  path: ["path", "path"],
+  font: ["font", "font"],
+  timeline: ["timeline", "timeline"],
+  tileset: ["tileSet", "tile set"],
+  animcurve: ["animationCurve", "animation curve"],
+  shader: ["shader", "shader"],
+  extension: ["extension", "extension"],
+  note: ["note", "note"],
+  particlesystem: ["particleSystem", "particle system"],
 };
 
 function styleMatches(core: string, style: NamingStyle): boolean {
@@ -127,35 +147,48 @@ function ruleFrom(value: unknown, fallback: NamingRule): NamingRule {
   return fallback;
 }
 
+const ignored = (options: Readonly<Record<string, unknown>>): Set<string> =>
+  new Set(Array.isArray(options["ignore"]) ? options["ignore"].map(String) : []);
+
+function problem(name: string, rule: NamingRule, label: string): string | null {
+  const { ok, recommended } = analyse(name, rule);
+  if (ok) return null;
+  return recommended
+    ? `Inconsistent naming. Recommended name is '${recommended}'.`
+    : `Inconsistent naming. '${name}' does not match the ${label} naming rule.`;
+}
+
 export const GM2017 = defineCheck({
   meta: {
     code: "GM2017",
     name: "naming-convention",
     description:
-      "Inconsistent naming. Options per kind (localVariable, parameter, instanceVariable, function, constructor, macro, enum, enumMember): " +
+      "Inconsistent naming. Options per kind (localVariable, parameter, instanceVariable, function, constructor, macro, enum, enumMember; " +
+      "assets: sprite, object, room, sequence, script, sound, path, font, timeline, tileSet, animationCurve, shader, extension, note, particleSystem): " +
       "a style ('all_lower', 'ALL_UPPER', 'UpperCamelCase', 'lowerCamelCase', 'unconstrained'), a regex string, or { style, prefix, suffix, pattern }; " +
       "`ignore` lists exempt names. Defaults: locals _all_lower, parameters/instance variables/functions all_lower, constructors UpperCamelCase, " +
-      "macros ALL_UPPER, enums and members ALL_UPPER or UpperCamelCase. Leading/trailing underscores are preserved.",
+      "macros ALL_UPPER, enums and members ALL_UPPER or UpperCamelCase, assets unconstrained (checked in their .yy). " +
+      "Leading/trailing underscores are preserved.",
     category: "style",
     feather: true,
     docs: docs("GM2017"),
+  },
+  resource({ name, type }, o) {
+    const kind = ASSET_KINDS[type];
+    if (!kind || ignored(o).has(name)) return [];
+    const message = problem(name, ruleFrom(o[kind[0]], {}), kind[1]);
+    return message ? [message] : [];
   },
   create(ctx) {
     const o = ctx.options;
     const rules = {} as Record<NamingKind, NamingRule>;
     for (const k of Object.keys(DEFAULT_NAMING_RULES) as NamingKind[]) rules[k] = ruleFrom(o[k], DEFAULT_NAMING_RULES[k]);
-    const ignore = new Set(Array.isArray(o["ignore"]) ? o["ignore"].map(String) : []);
+    const ignore = ignored(o);
 
     const check = (id: AST.Node, name: string, kind: NamingKind) => {
       if (ignore.has(name) || id.fromMacro) return;
-      const { ok, recommended } = analyse(name, rules[kind]);
-      if (ok) return;
-      ctx.report({
-        node: id,
-        message: recommended
-          ? `Inconsistent naming. Recommended name is '${recommended}'.`
-          : `Inconsistent naming. '${name}' does not match the ${LABELS[kind]} naming rule.`,
-      });
+      const message = problem(name, rules[kind], LABELS[kind]);
+      if (message) ctx.report({ node: id, message });
     };
 
     const gml = ctx.file.gml;

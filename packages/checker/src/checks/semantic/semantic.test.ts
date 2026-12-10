@@ -201,6 +201,23 @@ describe("GM2017 naming", () => {
     });
     expect(d).toEqual([]);
   });
+  it("leaves assets unconstrained unless configured", () => {
+    expect(GM2017.resource!({ name: "BrokenDoor", type: "sprite" }, {})).toEqual([]);
+    expect(GM2017.resource!({ name: "BrokenDoor", type: "sprite" }, { object: { prefix: "obj_" } })).toEqual([]);
+  });
+  it("checks asset names by prefix, pattern, style and ignore", () => {
+    const options = { object: { prefix: "obj_" }, sprite: "^(spr|bgr)_", room: "all_lower", sequence: { prefix: "sqc_" }, ignore: ["Manager"] };
+    const check = (name: string, type: "object" | "sprite" | "room" | "sequence" | "sound") => GM2017.resource!({ name, type }, options);
+    expect(check("obj_player", "object")).toEqual([]);
+    expect(check("par_ground", "object")).toEqual(["Inconsistent naming. Recommended name is 'obj_par_ground'."]);
+    expect(check("Manager", "object")).toEqual([]);
+    expect(check("spr_x", "sprite")).toEqual([]);
+    expect(check("bgr_sky", "sprite")).toEqual([]);
+    expect(check("bg_sky", "sprite")).toEqual(["Inconsistent naming. 'bg_sky' does not match the sprite naming rule."]);
+    expect(check("rmTitle", "room")).toEqual(["Inconsistent naming. Recommended name is 'rm_title'."]);
+    expect(check("sqcIntro", "sequence")).toEqual(["Inconsistent naming. Recommended name is 'sqc_sqcIntro'."]);
+    expect(check("Anything", "sound")).toEqual([]);
+  });
 });
 
 describe("GM2018 uninitialised var in loop", () => {

@@ -3,8 +3,8 @@ import { gmlLanguage } from "./language.js";
 import { rules, ruleIdsByCode } from "./rules.js";
 
 export { assetFolderIgnores } from "./ignores.js";
-export { GmlLanguage, GmlSourceCode, gmlLanguage } from "./language.js";
-export type { GmlParserServices } from "./language.js";
+export { GmlLanguage, GmlSourceCode, gmlLanguage, YYSourceCode } from "./language.js";
+export type { GmlParserServices, YYResource } from "./language.js";
 export { getParserServices, checkToRule, rules, ruleIdsByCode } from "./rules.js";
 export type { GmlRule } from "./rules.js";
 export { clearPrograms } from "./programs.js";

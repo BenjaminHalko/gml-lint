@@ -51,6 +51,11 @@ const RESOURCE_TYPES: Record<string, ResourceType> = {
   GMParticleSystem: "particlesystem",
 };
 
+/** The type for a .yy `resourceType`, e.g. "GMSprite" -> "sprite". */
+export function resourceTypeOf(resourceType: string): ResourceType {
+  return Object.hasOwn(RESOURCE_TYPES, resourceType) ? RESOURCE_TYPES[resourceType]! : "other";
+}
+
 /** Fallback when the .yy can't be read: infer from the top-level directory. */
 const DIR_TYPES: Record<string, ResourceType> = {
   objects: "object",
@@ -175,7 +180,7 @@ class Loader {
     const yyPath = joinRel(this.dir, relYY);
     const r = raw ?? {};
     const rt = asString(r["resourceType"]);
-    const type = (rt !== null ? RESOURCE_TYPES[rt] : DIR_TYPES[relYY.split("/")[0] ?? ""]) ?? "other";
+    const type = rt !== null ? resourceTypeOf(rt) : (DIR_TYPES[relYY.split("/")[0] ?? ""] ?? "other");
     let folder: string | null = null;
     const parentPath = asString(asRecord(r["parent"])["path"]);
     if (parentPath !== null && !parentPath.toLowerCase().endsWith(".yyp")) {

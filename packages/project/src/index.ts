@@ -1,5 +1,5 @@
 export type * from "./types.js";
-export { readYY } from "./yy.js";
+export { readYY, readYYStrings } from "./yy.js";
 export {
   EVENT_TYPES,
   eventDisplayName,
@@ -7,7 +7,7 @@ export {
   eventFromFileName,
   makeEventInfo,
 } from "./events.js";
-export { loadProject, readGml, resolveYypPath } from "./loader.js";
+export { loadProject, readGml, resolveYypPath, resourceTypeOf } from "./loader.js";
 export {
   findEventFile,
   objectAncestors,

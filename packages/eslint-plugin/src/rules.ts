@@ -5,14 +5,14 @@
 import { allChecks, makeContext, PARSE_ERROR_CODE, Suppressions, type Check, type Diagnostic, type FeatherProfile, type Program } from "@gml-lint/checker";
 import type { Node } from "@gml-lint/parser";
 import { configRules } from "./configs.js";
-import type { GmlParserServices, GmlSourceCode } from "./language.js";
+import { YYSourceCode, type GmlParserServices, type GmlSourceCode } from "./language.js";
 
 /* Minimal structural types for the parts of ESLint's rule API we use. */
 interface RuleFixer {
   replaceTextRange(range: [number, number], text: string): unknown;
 }
 interface RuleContext {
-  sourceCode: GmlSourceCode;
+  sourceCode: GmlSourceCode | YYSourceCode;
   options: unknown[];
   report(descriptor: {
     loc: { start: { line: number; column: number }; end: { line: number; column: number } };
@@ -87,6 +87,18 @@ export function checkToRule(check: Check): GmlRule {
       language: "gml/gml",
     },
     create(context) {
+      const options = (context.options[0] as Record<string, unknown> | undefined) ?? {};
+      const source = context.sourceCode;
+      if (source instanceof YYSourceCode) {
+        const { name, resourceType } = source.ast;
+        const checkResource = check.resource;
+        if (!checkResource || !name) return {};
+        return {
+          YYResource() {
+            for (const message of checkResource({ name: name.value, type: resourceType }, options)) context.report({ loc: name.loc, message });
+          },
+        };
+      }
       const services = getParserServices(context);
       const diagnostics: Diagnostic[] = [];
       if (m.code === PARSE_ERROR_CODE) {
@@ -99,13 +111,12 @@ export function checkToRule(check: Check): GmlRule {
           },
         };
       }
-      const options = (context.options[0] as Record<string, unknown> | undefined) ?? {};
       const ctx = makeContext(services.program, services.sourceFile, services.fc, check, options, diagnostics);
       const visitor = check.create(ctx) as Record<string, ((node: Node, parent: Node | null) => void) | undefined>;
       const listeners: Record<string, (node: Node) => void> = {};
       for (const [key, fn] of Object.entries(visitor)) {
         if (typeof fn !== "function") continue;
-        listeners[key] = (node) => fn(node, context.sourceCode.getParent(node) ?? null);
+        listeners[key] = (node) => fn(node, source.getParent(node) ?? null);
       }
       const userExit = listeners["Program:exit"];
       listeners["Program:exit"] = (node) => {

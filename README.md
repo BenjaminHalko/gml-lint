@@ -43,6 +43,28 @@ Each file is checked with the nearest `.yyp` above it as context. Set `languageO
 
 Rules are named `gml/<name>`; `gml.ruleIdsByCode.GM1013` gives the name for a Feather code. `npx eslint --print-config file.gml` shows what is enabled.
 
+## Asset names
+
+`gml/naming-convention` checks asset names too, like Feather's Naming Rules: `sprite`, `object`, `room`, `sequence`, `script`, `sound`, `path`, `font`, `timeline`, `tileSet`, `animationCurve`, `shader`, `extension`, `note` and `particleSystem` each take a style, a regex or `{ style, prefix, suffix, pattern }`, and are unconstrained unless set. `ignore` exempts names. An asset is reported at the name in its `.yy`; the configs only lint `.gml`, so add:
+
+```js
+{
+  files: ["MyGame/**/*.yy"],
+  plugins: { gml },
+  language: "gml/gml",
+  rules: {
+    "gml/naming-convention": ["warn", {
+      sprite: "^(spr|bgr)_", // either prefix
+      object: { prefix: "obj_" },
+      room: { prefix: "rm_" },
+      sequence: { prefix: "sqc_" },
+    }],
+  },
+},
+```
+
+ESLint walks every folder it doesn't ignore, and sprites have a folder per layer, so add `"MyGame/sprites/*/layers/"` to `ignores`. `assetFolderIgnores` skips the whole resource, `.yy` included.
+
 ## Suppressing
 
 `// eslint-disable-next-line gml/no-undeclared-variable` and the other ESLint comments work. So do Feather's (`// Feather ignore GM1010`, `// Feather disable all`, `... in /Scripts/*`).
