@@ -22,7 +22,7 @@ interface FlatConfig {
 }
 
 const plugin = {
-  meta: { name: "eslint-plugin-gml", version: "0.1.2", namespace: "gml" },
+  meta: { name: "eslint-plugin-gml", version: "0.1.3", namespace: "gml" },
   languages: { gml: gmlLanguage },
   rules,
   configs: {} as Record<ConfigName, FlatConfig>,
